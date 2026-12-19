@@ -144,7 +144,7 @@ impl Shaper {
             fallback_trak_retry_epoch: None,
             peak_buffer_chars: 0,
             harf_bytes_submitted: 0,
-            ascii_fast_path: true,
+            ascii_fast_path: false,
             ascii_font_hint: None,
             ascii_hits: 0,
             last_ascii_table: None,
