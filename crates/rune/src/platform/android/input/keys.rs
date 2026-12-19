@@ -22,6 +22,8 @@ pub(crate) const KEYCODE_DPAD_DOWN: i32 = 20;
 pub(crate) const KEYCODE_DPAD_LEFT: i32 = 21;
 pub(crate) const KEYCODE_DPAD_RIGHT: i32 = 22;
 pub(crate) const KEYCODE_DPAD_CENTER: i32 = 23;
+pub(crate) const KEYCODE_VOLUME_UP: i32 = 24;
+pub(crate) const KEYCODE_VOLUME_DOWN: i32 = 25;
 pub(crate) const KEYCODE_A: i32 = 29;
 pub(crate) const KEYCODE_Z: i32 = 54;
 pub(crate) const KEYCODE_COMMA: i32 = 55;
@@ -152,6 +154,9 @@ fn named_key(key_code: i32) -> Option<Key> {
         KEYCODE_MOVE_END => Key::End,
         KEYCODE_INSERT => Key::Insert,
         KEYCODE_FORWARD => Key::BrowserForward,
+        // For an app that turns something else up and down. Not taken, they reach Android as ever.
+        KEYCODE_VOLUME_UP => Key::Function(23),
+        KEYCODE_VOLUME_DOWN => Key::Function(24),
         KEYCODE_F1..=KEYCODE_F12 => Key::Function((key_code - KEYCODE_F1 + 1) as u8),
         _ => return None,
     })
