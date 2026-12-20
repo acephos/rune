@@ -133,49 +133,7 @@ pub fn prewarm() {
 }
 
 fn preload_common_fallbacks() {
-    for &name in super::LINUX_SYMBOL_FAMILIES {
-        if !super::system_fonts_enabled() {
-            return;
-        }
-        let files = family_files(&[name]);
-        let _ = blobs::preload_paths(files);
-    }
-    if !super::system_fonts_enabled() {
-        return;
-    }
-    if let Some((_, files)) = emoji() {
-        let _ = blobs::preload_paths(files);
-    }
-    for (sample, locale) in [
-        ('\u{6F22}', Some("zh-CN")),
-        ('\u{6F22}', None),
-        ('\u{6F22}', Some("zh-TW")),
-        ('\u{6F22}', Some("zh-HK")),
-        ('\u{6F22}', Some("ja")),
-        ('\u{6F22}', Some("ko")),
-        ('\u{3042}', Some("ja")),
-        ('\u{30A2}', Some("ja")),
-        ('\u{D55C}', Some("ko")),
-    ] {
-        if !super::system_fonts_enabled() {
-            return;
-        }
-        let files = fallback_family_files(&[sample], locale);
-        let _ = blobs::preload_paths(files.into_iter().take(16));
-    }
-    if !super::system_fonts_enabled() {
-        return;
-    }
-    if let Some((_, files)) = monospace() {
-        let _ = blobs::preload_paths(files);
-    }
-    for &name in super::SYSTEM_MONO_FAMILIES {
-        if !super::system_fonts_enabled() {
-            return;
-        }
-        let files = family_files(&[name]);
-        let _ = blobs::preload_paths(files.into_iter().take(12));
-    }
+    // Load CJK/emoji/symbol/mono fallback fonts lazily on demand instead of mapping 8+ MiB at startup.
 }
 
 fn push_unique(out: &mut Vec<PathBuf>, paths: Vec<PathBuf>) {
