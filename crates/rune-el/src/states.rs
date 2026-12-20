@@ -2,8 +2,26 @@
 //! the type they were built for: the app's, or, while the playground shows a stage, the stage's
 //! (a fresh scene state or a page's own), beside the playground's own controls.
 
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::fmt;
+use std::sync::OnceLock;
+
+/// Finds the part of the app's state that has the given type.
+pub type PartMut = for<'a> fn(&'a mut dyn Any, TypeId) -> Option<&'a mut dyn Any>;
+/// [`PartMut`] for reads.
+pub type PartRef = for<'a> fn(&'a dyn Any, TypeId) -> Option<&'a dyn Any>;
+
+static PARTS: OnceLock<(PartMut, PartRef)> = OnceLock::new();
+
+/// Lets an app built from smaller apps hand each one its own part of the state.
+///
+/// Handlers are stored for the state type they were written for. When that is not the app's
+/// state, Rune asks these functions for the part of the app's state with that type, so a
+/// smaller app's screens and handlers work unchanged inside a larger one. Set it once, before
+/// `App::run`; later calls are ignored.
+pub fn set_parts(part: PartMut, part_ref: PartRef) {
+    let _ = PARTS.set((part, part_ref));
+}
 
 /// The states one handler call can reach; [`States::cast`] picks the handler's own.
 #[doc(hidden)] pub struct States<'a> {
@@ -21,10 +39,13 @@ impl<'a> States<'a> {
         States { app, extra: Some(extra) }
     }
 
-    /// None when neither is an `S`: a deferred callback whose stage the playground has dropped.
+    /// None when neither is an `S` (nor holds one, see [`set_parts`]): a deferred callback whose
+    /// stage the playground has dropped.
     #[inline]
     #[doc(hidden)] pub fn cast<S: 'static>(self) -> Option<&'a mut S> {
-        self.app.downcast_mut().or_else(|| self.extra?.downcast_mut())
+        if self.app.is::<S>() { return self.app.downcast_mut(); }
+        if let Some(extra) = self.extra && extra.is::<S>() { return extra.downcast_mut(); }
+        PARTS.get()?.0(self.app, TypeId::of::<S>())?.downcast_mut()
     }
 
     #[doc(hidden)] pub fn reborrow(&mut self) -> States<'_> {
@@ -54,7 +75,8 @@ impl<'a> StatesRef<'a> {
     }
 
     #[doc(hidden)] pub fn cast<S: 'static>(self) -> Option<&'a S> {
-        self.app.downcast_ref().or_else(|| self.extra?.downcast_ref())
+        if let Some(s) = self.app.downcast_ref().or_else(|| self.extra?.downcast_ref()) { return Some(s); }
+        PARTS.get()?.1(self.app, TypeId::of::<S>())?.downcast_ref()
     }
 }
 

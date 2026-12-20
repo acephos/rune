@@ -997,7 +997,7 @@ pub use spotlight::{
     spotlight_replace_domain_then,
 };
 #[cfg(feature = "full-runtime")]
-pub use states::{StateAccess, StateRef};
+pub use states::{PartMut, PartRef, StateAccess, StateRef, set_parts};
 #[cfg(feature = "full-runtime")]
 pub use system_material::{
     MAX_NATIVE_MATERIALS, MacVisualEffectMaterial, MaterialDraw, MaterialFrame, MaterialParams,
