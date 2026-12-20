@@ -407,7 +407,7 @@ fn run_worker(
                         saw_eos = true;
                         break;
                     }
-                    BusEvent::AsyncDone
+                    BusEvent::AsyncDone | BusEvent::Buffering(_)
                     | BusEvent::DurationChanged
                     | BusEvent::StreamCollection { .. }
                     | BusEvent::Other => {}

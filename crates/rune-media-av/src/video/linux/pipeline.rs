@@ -296,6 +296,13 @@ impl GstPipeline {
         }
 
         playbin.set_arg(c"flags", playbin_flags(kind, headless, video_only));
+        // A decoder can add a delay of its own, the same for every stream. Whoever picks the decoder
+        // (GST_PLUGIN_FEATURE_RANK) can cancel it here, in milliseconds; below zero plays sound earlier.
+        if let Some(ms) = std::env::var("RUNE_SOUND_OFFSET_MS").ok().and_then(|v| v.parse::<i64>().ok())
+            && let Ok(ns) = CString::new((ms * 1_000_000).to_string())
+        {
+            playbin.set_arg(c"av-offset", &ns);
+        }
 
         let bus = playbin
             .bus()

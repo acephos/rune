@@ -45,6 +45,11 @@ fn fail_worker(ch: &WorkerChannel, weak: &Weak<Shared>, kind: Kind, err: String)
     notify_failure(weak, kind, err);
 }
 
+/// Waits from a nearly empty queue until a quarter is in hand, so one slow moment is one short stop.
+pub(super) const fn starved(was: bool, percent: i32) -> bool {
+    percent < if was { 25 } else { 3 }
+}
+
 struct WorkerRun {
     kind: Kind,
     video_only: bool,
@@ -66,6 +71,8 @@ struct WorkerRun {
     video_caps: Option<NegotiatedCaps>,
     dmabuf_disabled: bool,
     awaiting_cpu_replacement: bool,
+    /// The network queue ran dry: sound and picture wait together until it has some in hand.
+    starved: bool,
     fatal: bool,
 }
 
@@ -115,6 +122,7 @@ impl WorkerRun {
         self.applied_rate = 1.0;
         self.seeking = false;
         self.awaiting_cpu_replacement = false;
+        self.starved = false;
         self.eos = false;
         self.paused_since = None;
         self.prerolling_unpark = self.ready;
@@ -250,6 +258,7 @@ impl WorkerRun {
                 }
                 if expect_preroll { self.try_finish_preroll(pipe, ch, weak); }
             }
+            BusEvent::Buffering(percent) => self.starved = starved(self.starved, percent),
             BusEvent::Other => {}
         }
     }
@@ -302,6 +311,7 @@ impl WorkerRun {
                             match ev {
                                 BusEvent::Error { message, .. } => return Some(Err(message)),
                                 BusEvent::Eos => { c.0.eos = true; return Some(Ok(())); }
+                                BusEvent::Buffering(percent) => c.0.starved = starved(c.0.starved, percent),
                                 _ => {}
                             }
                         }
@@ -424,6 +434,7 @@ pub(super) fn run_worker(
         video_caps: None,
         dmabuf_disabled: pipe.as_ref().is_some_and(|p| p.dmabuf_disabled),
         awaiting_cpu_replacement: false,
+        starved: false,
         fatal: false,
     };
 
@@ -514,6 +525,23 @@ pub(super) fn run_worker(
             {
                 let (_guard, _) =
                     ch.cv.wait_timeout(guard, remaining).unwrap_or_else(|e| e.into_inner());
+            }
+            continue;
+        }
+
+        // Left playing, the clock runs on without data: the picture then races to catch up while
+        // the sound is cut. Pausing both keeps them together.
+        if run.starved && want_playing && pending_seek.is_none() && !run.seeking && !run.eos
+            && let Some(p) = pipe.as_mut()
+        {
+            if run.applied_playing {
+                let _ret = p.playbin().set_state(GstState::Paused);
+                run.applied_playing = false;
+            }
+            run.sync_audio_props(p, want_muted, want_volume);
+            if let Some(ev) = p.bus().timed_pop(POLL_NS) {
+                run.handle_bus_event(ev, p, &ch, &weak);
+                if run.fatal { break 'worker; }
             }
             continue;
         }
@@ -789,4 +817,12 @@ pub(super) fn run_worker(
     if let Some(mut pipe) = pipe {
         pipe.teardown(false);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_dry_queue_waits_for_a_quarter_and_a_filling_one_never_stops() {
+    let run = |percents: &[i32]| percents.iter().fold(false, |was, p| starved(was, *p));
+    assert!(run(&[0]) && run(&[40, 1, 24]));
+    assert!(!run(&[40]) && !run(&[0, 25]) && !run(&[0, 30, 20, 10]));
 }
