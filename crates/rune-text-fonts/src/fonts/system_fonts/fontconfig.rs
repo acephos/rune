@@ -15,7 +15,6 @@ use crate::fonts::aliases::{to_lowercase_owned, with_lowercase};
 use crate::fonts::collection::FontCollection;
 use crate::fonts::locale::{Language, Script};
 
-use super::blobs;
 use super::coverage::{canonical_script_cache_key, script_tags};
 use super::fontconfig_ffi::FontconfigSystem;
 use super::warm::WarmSlot;
