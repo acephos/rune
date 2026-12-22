@@ -93,6 +93,18 @@ impl AnchorCandidates {
 }
 
 impl RuntimeCore {
+    /// Whether an `El::scroll_anchor` viewport still carries the mark of the last move (a hold's
+    /// own, or an app's), which the next steps clear. A host that idles before then would
+    /// find the viewport "moving" at its next commit, and `anchor_holds` would let the view jump.
+    #[doc(hidden)] pub fn anchor_move_unsettled(&self) -> bool {
+        self.scroll.scrolls.values().any(|st| st.direct() || st.scrolling())
+            && self.pointer.touch_scroll().is_none()
+            && self.tree.nodes.iter().any(|n| {
+                n.scroll_edges.viewport_anchor()
+                    && self.scroll.scrolls.get(&n.id).is_some_and(|st| st.direct() || st.scrolling())
+            })
+    }
+
     /// Before a commit: captures each anchored viewport's visible candidate chain so a surviving
     /// element stays put when content above it changes. Explicit `Tx::keep_on_screen` entries
     /// arrive right after in `capture_keeps` and replace these on the same viewport.

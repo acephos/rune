@@ -487,7 +487,7 @@ impl RuntimeCore {
         if let idle_paint::IdleBuildSkip::Skipped { animating } =
             self.try_skip_idle_build(motion_clean_base && !out_animating, motion_clean_base && out_animating)
         {
-            return self.handle_idle_build_skip_wakes_cold(animating, hold_wake, chrome_hold_wake);
+            return self.handle_idle_build_skip_wakes_cold(animating || self.anchor_move_unsettled(), hold_wake, chrome_hold_wake);
         }
         let scroll_moved = scroll_anim || scroll_clamped || snap_moved || told_scroll || instant_scroll || observer_snaps || self.scroll.scrolls.values().any(|st| st.frame_scroll_motion);
         let pre_obs_dirty = scroll_moved
@@ -523,6 +523,7 @@ impl RuntimeCore {
         post_anim |= self.laid_drag_edge_scroll();
         self.laid_autoscroll();
         post_anim |= self.has_due_scroll_snap();
+        post_anim |= self.anchor_move_unsettled();
         self.report_at_bottom();
         self.report_near_top();
         post_anim |= self.report_scroll_snap();
